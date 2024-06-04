@@ -1,5 +1,10 @@
+DEFINES =-DGGML_USE_K_QUANTS -DGGML_USE_CUBLAS
+ifdef GGML_PERF
+	DEFINES += -DGGML_PERF
+endif
+
 main: common.h fundamentals.o ggml-cuda.o main.cpp
-	$(CXX) -O0 -g -DGGML_USE_K_QUANTS -DGGML_USE_CUBLAS -lpthread -lcublas -lcudart -lpthread -L/usr/local/cuda/lib64 -o main fundamentals.o ggml-cuda.o main.cpp
+	$(CXX) $(DEFINES) -O0 -g -lpthread -lcublas -lcudart -lpthread -L/usr/local/cuda/lib64 -o main fundamentals.o ggml-cuda.o main.cpp
 
 fundamentals.o: fundamentals.h fundamentals.c
 	$(CC) -O0 -g -DGGML_USE_K_QUANTS -c fundamentals.c

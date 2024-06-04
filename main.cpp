@@ -14211,59 +14211,59 @@ llama_model* llama_load_model(const char* model_file_path) {
 #define __OPEN_MODEL_FILE
   // Open model file
   {
-    printf("== Open model file ==\n");
+    debug("== Open model file ==\n");
     file = fopen(model_file_path, "rb");
     if (!file) {
       throw std::runtime_error(format("%s:%d: Could not read %s\n", __FILE__, __LINE__, model_file_path));
     }
-    printf("OK\n");
-    printf("\n");
+    debug("OK\n");
+    debug("\n");
   }
 
   // Read magic number
   {
-    printf("== Read magic number ==\n");
+    debug("== Read magic number ==\n");
     nitems = sizeof(magic);
     fread(&magic, 1, nitems, file);
     offset += nitems;
-    printf("Magic number = 0x%x\n", magic);
-    printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
-    printf("\n");
+    debug("Magic number = 0x%x\n", magic);
+    debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+    debug("\n");
   }
 
   // Read header
   {
-    printf("== Read header ==\n");
+    debug("== Read header ==\n");
     gguf_ctx->header.magic = magic;
 
     // version
     nitems = sizeof(gguf_ctx->header.version);
     fread(&gguf_ctx->header.version, 1, nitems, file);
     offset += nitems;
-    printf("header.version = %d\n", gguf_ctx->header.version);
-    printf("Current offset = %d; current file offset = %d\n", offset, ftell(file));
-    printf("\n");
+    debug("header.version = %d\n", gguf_ctx->header.version);
+    debug("Current offset = %d; current file offset = %d\n", offset, ftell(file));
+    debug("\n");
 
     // n_tensors
     nitems = sizeof(gguf_ctx->header.n_tensors);
     fread(&gguf_ctx->header.n_tensors, 1, nitems, file);
     offset += nitems;
-    printf("header.n_tensors = %d\n", gguf_ctx->header.n_tensors);
-    printf("Current offset = %d; current file offset = %d\n", offset, ftell(file));
-    printf("\n");
+    debug("header.n_tensors = %d\n", gguf_ctx->header.n_tensors);
+    debug("Current offset = %d; current file offset = %d\n", offset, ftell(file));
+    debug("\n");
 
     // n_kv
     nitems = sizeof(gguf_ctx->header.n_kv);
     fread(&gguf_ctx->header.n_kv, 1, nitems, file);
     offset += nitems;
-    printf("header.n_kv = %d\n", gguf_ctx->header.n_kv);
-    printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
-    printf("\n");
+    debug("header.n_kv = %d\n", gguf_ctx->header.n_kv);
+    debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+    debug("\n");
   }
 
   // Read the kv pairs
   {
-    printf("== Read the kv pairs ==\n");
+    debug("== Read the kv pairs ==\n");
     size_t kv_buf_size = gguf_ctx->header.n_kv * sizeof(struct gguf_kv);
     void* kv_ptr = malloc(kv_buf_size);
     gguf_ctx->kv = (struct gguf_kv*)kv_ptr;
@@ -14274,106 +14274,106 @@ llama_model* llama_load_model(const char* model_file_path) {
       nitems = sizeof(kv->key.n);
       ret = fread(&kv->key.n, 1, nitems, file);
       offset += nitems;
-      printf("Key length = %d\n", kv->key.n);
+      debug("Key length = %d\n", kv->key.n);
 
       kv->key.data = (char*)calloc(kv->key.n + 1, 1);
       nitems = kv->key.n;
       ret = fread(kv->key.data, 1, nitems, file);
       offset += nitems;
-      printf("Key = %s\n", kv->key.data);
+      debug("Key = %s\n", kv->key.data);
 
       nitems = sizeof(kv->type);
       fread(&kv->type, 1, nitems, file);
       offset += nitems;
-      printf("Type of value = %d\n", kv->type);
+      debug("Type of value = %d\n", kv->type);
 
       switch (kv->type) {
         case GGUF_TYPE_UINT8: {
           nitems = sizeof(kv->value.uint8);
           fread(&kv->value.uint8, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.uint8);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.uint8);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_INT8: {
           nitems = sizeof(kv->value.int8);
           fread(&kv->value.int8, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.int8);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.int8);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_UINT16: {
           nitems = sizeof(kv->value.uint16);
           fread(&kv->value.uint16, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.uint16);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.uint16);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_INT16: {
           nitems = sizeof(kv->value.int16);
           fread(&kv->value.int16, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.int16);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.int16);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_UINT32: {
           nitems = sizeof(kv->value.uint32);
           fread(&kv->value.uint32, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.uint32);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.uint32);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_INT32: {
           nitems = sizeof(kv->value.int32);
           fread(&kv->value.int32, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.int32);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.int32);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_FLOAT32: {
           nitems = sizeof(kv->value.float32);
           fread(&kv->value.float32, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.float32);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.float32);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_UINT64: {
           nitems = sizeof(kv->value.uint64);
           fread(&kv->value.uint64, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.uint64);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.uint64);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_INT64: {
           nitems = sizeof(kv->value.int64);
           fread(&kv->value.int64, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.int64);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.int64);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_FLOAT64: {
           nitems = sizeof(kv->value.float64);
           fread(&kv->value.float64, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.float64);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.float64);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_BOOL: {
           nitems = sizeof(kv->value.bool_);
           fread(&kv->value.bool_, 1, nitems, file);
           offset += nitems;
-          printf("Value = %d\n", kv->value.bool_);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %d\n", kv->value.bool_);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_STRING: {
@@ -14386,8 +14386,8 @@ llama_model* llama_load_model(const char* model_file_path) {
           fread(kv->value.str.data, 1, nitems, file);
           offset += nitems;
 
-          printf("Value = %s\n", kv->value.str.data);
-          printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+          debug("Value = %s\n", kv->value.str.data);
+          debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
           break;
         }
         case GGUF_TYPE_ARRAY: {
@@ -14415,8 +14415,8 @@ llama_model* llama_load_model(const char* model_file_path) {
               fread(kv->value.arr.data, 1, nitems, file);
               offset += nitems;
 
-              printf("Value = %p\n", kv->value.arr.data);
-              printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+              debug("Value = %p\n", kv->value.arr.data);
+              debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
 
               break;
             }
@@ -14439,23 +14439,23 @@ llama_model* llama_load_model(const char* model_file_path) {
                 offset += nitems;
               }
 
-              printf("Value = [");
+              debug("Value = [");
               size_t i = 0;
               for (; i < kv->value.arr.n; i++) {
                 if (i == 0) {
-                  printf("\"%s\"", arr[i].data);
+                  debug("\"%s\"", arr[i].data);
                 } else if (i == 999) {
-                  printf(", ...");
+                  debug(", ...");
                   break;
                 } else {
-                  printf(", \"%s\"", arr[i].data);
+                  debug(", \"%s\"", arr[i].data);
                 }
               }
               if (i < kv->value.arr.n - 1) {
-                printf(", \"%s\"", arr[kv->value.arr.n - 1].data);
+                debug(", \"%s\"", arr[kv->value.arr.n - 1].data);
               }
-              printf("]\n");
-              printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+              debug("]\n");
+              debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
 
               break;
             }
@@ -14471,14 +14471,14 @@ llama_model* llama_load_model(const char* model_file_path) {
           GGML_ASSERT(false && "invalid type");
       }
 
-      printf("\n");
+      debug("\n");
       fflush(stdout);
     }
   }
 
   // Read the tensor infos
   {
-    printf("Read the tensor info\n");
+    debug("Read the tensor info\n");
     gguf_ctx->infos = (struct gguf_tensor_info*)malloc(gguf_ctx->header.n_tensors * sizeof(struct gguf_tensor_info));
     for (uint32_t i = 0; i < gguf_ctx->header.n_tensors; ++i) {
       struct gguf_tensor_info* info = &gguf_ctx->infos[i];
@@ -14495,37 +14495,37 @@ llama_model* llama_load_model(const char* model_file_path) {
       nitems = info->name.n;
       fread(info->name.data, 1, nitems, file);
       offset += nitems;
-      printf("Tensor name = %s\n", info->name.data);
+      debug("Tensor name = %s\n", info->name.data);
 
       nitems = sizeof(info->n_dims);
       fread(&info->n_dims, 1, nitems, file);
       offset += nitems;
-      printf("Tensor n_dims = %d\n", info->n_dims);
+      debug("Tensor n_dims = %d\n", info->n_dims);
 
-      printf("Tensor dims = [");
+      debug("Tensor dims = [");
       for (uint32_t j = 0; j < info->n_dims; ++j) {
         nitems = sizeof(info->ne[j]);
         fread(&info->ne[j], 1, nitems, file);
         offset += nitems;
         if (j == 0) {
-          printf("%d", info->ne[j]);
+          debug("%d", info->ne[j]);
         } else {
-          printf(", %d", info->ne[j]);
+          debug(", %d", info->ne[j]);
         }
       }
-      printf("]\n");
+      debug("]\n");
 
       nitems = sizeof(info->type);
       fread(&info->type, 1, nitems, file);
       offset += nitems;
-      printf("Tensor data type = %d\n", info->type);
+      debug("Tensor data type = %d\n", info->type);
 
       nitems = sizeof(info->offset);
       fread(&info->offset, 1, nitems, file);
       offset += nitems;
-      printf("Tensor offset = %lld\n", info->offset);
-      printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
-      printf("\n");
+      debug("Tensor offset = %lld\n", info->offset);
+      debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+      debug("\n");
     }
   }
 
@@ -14554,12 +14554,12 @@ llama_model* llama_load_model(const char* model_file_path) {
     if (offset_pad != 0) {
       offset += gguf_ctx->alignment - offset_pad;
       fseek(file, offset, SEEK_SET);
-      printf("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
+      debug("Current offset = %d; actual file offset = %d\n", offset, ftell(file));
     }
 
     // Store the current file offset - this is where the data section starts
     gguf_ctx->offset = offset;
-    printf("Data offset = %ld\n", gguf_ctx->offset);
+    debug("Data offset = %ld\n", gguf_ctx->offset);
   }
 
   // Compute the total size of the data section, taking into account the
@@ -14644,7 +14644,7 @@ llama_model* llama_load_model(const char* model_file_path) {
       n_bytes += ggml_nbytes(t);
     }
 
-    LLAMA_LOG_INFO(
+    debug(
         "%s: loaded meta data with %d key-value pairs and %d tensors from %s "
         "(version %s)\n\n",
         __func__, gguf_ctx->header.n_kv, gguf_ctx->header.n_tensors, model_file_path,
@@ -14667,11 +14667,11 @@ llama_model* llama_load_model(const char* model_file_path) {
           type_max = tensor->type;
         }
 
-        LLAMA_LOG_INFO("%s: - tensor %4d: %32s %-8s [ %s ]\n", __func__, i, name, type_traits[tensor->type].type_name,
-                       llama_format_tensor_shape(tensor).c_str());
+        debug("%s: - tensor %4d: %32s %-8s [ %s ]\n", __func__, i, name, type_traits[tensor->type].type_name,
+              llama_format_tensor_shape(tensor).c_str());
       }
 
-      printf("\n");
+      debug("\n");
 
       switch (type_max) {
         case GGML_TYPE_F32:
@@ -14731,10 +14731,10 @@ llama_model* llama_load_model(const char* model_file_path) {
         const char* name = gguf_ctx->kv[i].key.data;
         const enum gguf_type type = gguf_ctx->kv[i].type;
 
-        LLAMA_LOG_INFO("%s: - kv %3d: %42s %-8s\n", __func__, i, name, GGUF_TYPE_NAME[type]);
+        debug("%s: - kv %3d: %42s %-8s\n", __func__, i, name, GGUF_TYPE_NAME[type]);
       }
 
-      printf("\n");
+      debug("\n");
 
       // print type counts
       for (auto& kv : n_type) {
@@ -14742,7 +14742,7 @@ llama_model* llama_load_model(const char* model_file_path) {
           continue;
         }
 
-        LLAMA_LOG_INFO("%s: - type %4s: %4d tensors\n", __func__, type_traits[kv.first].type_name, kv.second);
+        debug("%s: - type %4s: %4d tensors\n", __func__, type_traits[kv.first].type_name, kv.second);
       }
     }
   }
@@ -14752,7 +14752,7 @@ llama_model* llama_load_model(const char* model_file_path) {
 
   // Save number of tensors
   n_tensors = gguf_ctx->header.n_tensors;
-  printf("\n");
+  debug("\n");
 
 #define P_BUILD_MODEL_OBJECT
   llama_model* model = new llama_model();
@@ -14762,7 +14762,7 @@ llama_model* llama_load_model(const char* model_file_path) {
       const std::string model_name_key = LLM_KV_NAMES[LLM_KV_GENERAL_NAME];
       const int kid = gguf_find_key(gguf_ctx, model_name_key.c_str());
       model->name = gguf_ctx->kv[kid].value.str.data;
-      LLAMA_LOG_INFO("%s: - %42s %-20s\n", __func__, "model->name:", model->name.c_str());
+      debug("%s: - %42s %-20s\n", __func__, "model->name:", model->name.c_str());
     }
 
     // Model arch
@@ -14772,7 +14772,7 @@ llama_model* llama_load_model(const char* model_file_path) {
       const std::string arch_value = gguf_ctx->kv[kid].value.str.data;
       model->arch = LLM_ARCH_NAMES[arch_value];
       model_arch_name = arch_value;
-      LLAMA_LOG_INFO("%s: - %42s %-20s\n", __func__, "model->arch:", arch_value.c_str());
+      debug("%s: - %42s %-20s\n", __func__, "model->arch:", arch_value.c_str());
     }
 
     // Model hyperparameters
@@ -14781,39 +14781,38 @@ llama_model* llama_load_model(const char* model_file_path) {
       auto& hparams = model->hparams;
 
       hparams.vocab_only = vocab_only;
-      LLAMA_LOG_INFO("%s: - %42s %-20s\n", __func__,
-                     "model->hparams.vocab_only:", hparams.vocab_only ? "true" : "false");
+      debug("%s: - %42s %-20s\n", __func__, "model->hparams.vocab_only:", hparams.vocab_only ? "true" : "false");
 
       // get hparams kv
       std::string key = build_llm_key(LLM_KV_NAMES[LLM_KV_TOKENIZER_LIST], model_arch_name);
       int kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_vocab = gguf_ctx->kv[kid].value.arr.n;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_vocab:", hparams.n_vocab);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_vocab:", hparams.n_vocab);
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_CONTEXT_LENGTH], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_ctx_train = gguf_ctx->kv[kid].value.uint32;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_ctx_train:", hparams.n_ctx_train);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_ctx_train:", hparams.n_ctx_train);
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_EMBEDDING_LENGTH], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_embd = gguf_ctx->kv[kid].value.uint32;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_embd:", hparams.n_embd);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_embd:", hparams.n_embd);
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_FEED_FORWARD_LENGTH], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_ff = gguf_ctx->kv[kid].value.uint32;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_ff:", hparams.n_ff);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_ff:", hparams.n_ff);
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_ATTENTION_HEAD_COUNT], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_head = gguf_ctx->kv[kid].value.uint32;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_head:", hparams.n_head);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_head:", hparams.n_head);
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_BLOCK_COUNT], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
       hparams.n_layer = gguf_ctx->kv[kid].value.uint32;
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_layer:", hparams.n_layer);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_layer:", hparams.n_layer);
 
       // n_head_kv is optional, default to n_head
       hparams.n_head_kv = hparams.n_head;
@@ -14822,7 +14821,7 @@ llama_model* llama_load_model(const char* model_file_path) {
       if (kid != -1) {
         hparams.n_head_kv = gguf_ctx->kv[kid].value.uint32;
       }
-      LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_head_kv:", hparams.n_head_kv);
+      debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_head_kv:", hparams.n_head_kv);
 
       // rope_freq_base (optional)
       hparams.rope_freq_base_train = 10000.0f;
@@ -14831,8 +14830,7 @@ llama_model* llama_load_model(const char* model_file_path) {
       if (kid != -1) {
         hparams.rope_freq_base_train = gguf_ctx->kv[kid].value.float32;
       }
-      LLAMA_LOG_INFO("%s: - %42s %-20.3lf\n", __func__,
-                     "model->hparams.rope_freq_base_train:", hparams.rope_freq_base_train);
+      debug("%s: - %42s %-20.3lf\n", __func__, "model->hparams.rope_freq_base_train:", hparams.rope_freq_base_train);
 
       // rope_freq_scale (inverse of the kv) is optional
       float ropescale = 1.0f;
@@ -14842,8 +14840,7 @@ llama_model* llama_load_model(const char* model_file_path) {
         ropescale = gguf_ctx->kv[kid].value.float32;
       }
       hparams.rope_freq_scale_train = 1.0f / ropescale;
-      LLAMA_LOG_INFO("%s: - %42s %-20.3lf\n", __func__,
-                     "model->hparams.rope_freq_scale_train:", hparams.rope_freq_scale_train);
+      debug("%s: - %42s %-20.3lf\n", __func__, "model->hparams.rope_freq_scale_train:", hparams.rope_freq_scale_train);
 
       // Sanity check for n_rot
       {
@@ -14861,7 +14858,7 @@ llama_model* llama_load_model(const char* model_file_path) {
           }
         }
 
-        LLAMA_LOG_INFO("%s: - %42s %-20ld\n", __func__, "model->hparams.n_rot:", hparams.n_rot);
+        debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_rot:", hparams.n_rot);
       }
 
       // For LLM_ARCH_LLAMA only (We already known our model arch is llama)
@@ -14869,7 +14866,7 @@ llama_model* llama_load_model(const char* model_file_path) {
         key = build_llm_key(LLM_KV_NAMES[LLM_KV_ATTENTION_LAYERNORM_RMS_EPS], model_arch_name);
         kid = gguf_find_key(gguf_ctx, key.c_str());
         hparams.f_norm_rms_eps = gguf_ctx->kv[kid].value.float32;
-        LLAMA_LOG_INFO("%s: - %42s %-20.3lf\n", __func__, "model->hparams.f_norm_rms_eps:", hparams.f_norm_rms_eps);
+        debug("%s: - %42s %-20.3lf\n", __func__, "model->hparams.f_norm_rms_eps:", hparams.f_norm_rms_eps);
 
         // Model type
         switch (hparams.n_layer) {
@@ -14895,14 +14892,14 @@ llama_model* llama_load_model(const char* model_file_path) {
             model->type = e_model::MODEL_UNKNOWN;
         }
 
-        LLAMA_LOG_INFO("%s: - %42s %-20d\n", __func__, "model->type:", model->type);
+        debug("%s: - %42s %-20d\n", __func__, "model->type:", model->type);
       }
     }
 
     // Model file type
     {
       model->ftype = ftype;
-      LLAMA_LOG_INFO("%s: - %42s %-20d\n", __func__, "model->ftype:", model->ftype);
+      debug("%s: - %42s %-20d\n", __func__, "model->ftype:", model->ftype);
     }
 
     // Model vocab
@@ -15005,7 +15002,7 @@ llama_model* llama_load_model(const char* model_file_path) {
     }
   }
 
-  printf("\n");
+  debug("\n");
 
   // Print model metadata
   {
@@ -15078,9 +15075,9 @@ llama_model* llama_load_model(const char* model_file_path) {
     throw std::runtime_error("Model vocab size mismatch");
   }
 
-  printf("\n");
+  debug("\n");
 
-#define __LOAD_MODEL_TENSORS
+#define __CREATE_MODEL_TENSORS
   size_t ctx_size = 0;
   size_t mmapped_size = 0;
   model->n_gpu_layers = n_gpu_layers;
@@ -15265,10 +15262,10 @@ llama_model* llama_load_model(const char* model_file_path) {
       ggml_cuda_set_tensor_split(tensor_split);
     }
 
-    printf("\n");
+    debug("\n");
 
-#define __DATA_FOR_TENSORS
-    printf("Loading data for tensors\n");
+#define __LOAD_DATA_FOR_TENSORS
+    LLAMA_LOG_INFO("Loading data for tensors\n");
     std::unique_ptr<llama_mmap> mapping;
     llama_progress_callback progress_callback = NULL;
     void* progress_callback_user_data = NULL;
@@ -15357,7 +15354,7 @@ llama_model* llama_load_model(const char* model_file_path) {
     // loading time will be recalculate after the first eval, so
     // we take page faults deferred by mmap() into consideration
     model->t_load_us = ggml_time_us() - model->t_start_us;
-    printf("OK\n\n");
+    LLAMA_LOG_INFO("OK\n\n");
   }
 
 #define __CLEAN_UP_MEMORY
@@ -15373,14 +15370,162 @@ llama_model* llama_load_model(const char* model_file_path) {
   return model;
 }
 
-// =======================================================================
+void llama_warm_up_model(llama_context* lctx) {
+  const llama_model* model = lctx->model;
+
+  std::vector<llama_token> tmp = {
+      model->vocab.special_bos_id,
+      model->vocab.special_eos_id,
+  };
+  struct llama_batch lbatch = {
+      /*n_tokens    =*/(int32_t)std::min(tmp.size(), (size_t)n_batch),
+      /*tokens      =*/tmp.data(),
+      /*embd        =*/nullptr,
+      /*pos         =*/nullptr,
+      /*seq_id      =*/nullptr,
+      /*logits      =*/nullptr,
+      /*all_pos_0   =*/0,
+      /*all_pos_1   =*/1,
+      /*all_seq_id  =*/0,
+  };
+
+  llama_decode(lctx, lbatch);
+  llama_kv_cache_tokens_rm(lctx->kv_self, -1, -1);
+  llama_reset_timings(lctx);
+}
+
 // Global variables
-// =======================================================================
-llama_model* model = NULL;
 static std::vector<llama_token>* g_input_tokens;
 static std::ostringstream* g_output_ss;
 static std::vector<llama_token>* g_output_tokens;
 static bool is_interactive = false;
+
+void llama_process_prompt(llama_context* lctx, gpt_params& params) {
+  const llama_model* model = lctx->model;
+  llama_context* ctx_guidance = NULL;
+  struct llama_grammar* grammar = NULL;
+
+  const bool add_bos = llama_vocab_type(model) == LLAMA_VOCAB_TYPE_SPM;
+  printf("add_bos: %d\n", add_bos);
+
+  std::vector<llama_token> embd_inp;
+
+  printf("tokenize the prompt\n");
+  embd_inp = llama_tokenize(model, prompt, add_bos);
+  printf("prompt: \"%s\"\n", prompt);
+  printf("tokens: %s\n", log_tokens_tostr_pretty(lctx, embd_inp).c_str());
+
+  uint32_t n_ctx = lctx->cparams.n_ctx;
+  std::vector<llama_token> last_tokens(n_ctx);
+  std::fill(last_tokens.begin(), last_tokens.end(), 0);
+
+  bool is_antiprompt = false;
+  bool input_echo = true;
+  bool need_to_save_session = false;
+
+  int n_past = 0;
+  int n_remain = -1;
+  int n_consumed = 0;
+  int n_session_consumed = 0;
+  int n_past_guidance = 0;
+
+  std::vector<int> input_tokens;
+  g_input_tokens = &input_tokens;
+  std::vector<int> output_tokens;
+  g_output_tokens = &output_tokens;
+  std::ostringstream output_ss;
+  g_output_ss = &output_ss;
+
+  // the first thing we will do is to output the prompt, so set color accordingly
+  // console::set_display(console::prompt);
+
+  std::vector<llama_token> embd;
+  std::vector<llama_token> embd_guidance;
+
+  const int n_vocab = llama_n_vocab(model);
+
+  std::vector<llama_token_data> candidates;
+  candidates.reserve(n_vocab);
+
+  while ((n_remain != 0 && !is_antiprompt) || is_interactive) {
+    if (!embd.empty()) {
+      // Note: n_ctx - 4 here is to match the logic for commandline prompt handling via
+      // --prompt or --file which uses the same value.
+      int max_embd_size = n_ctx - 4;
+
+      // evaluate tokens in batches
+      // embd is typically prepared beforehand to fit within a batch, but not always
+      for (int i = 0; i < (int)embd.size(); i += n_batch) {
+        int n_eval = (int)embd.size() - i;
+        if (n_eval > n_batch) {
+          n_eval = n_batch;
+        }
+
+        debug("eval: %s\n", log_tokens_tostr_pretty(lctx, embd));
+
+        llama_batch lbatch = llama_batch_get_one(&embd[i], n_eval, n_past, 0);
+        if (llama_decode(lctx, lbatch)) {
+          printf("\n");
+          debug("%s : failed to eval\n", __func__);
+          return;
+        }
+
+        n_past += n_eval;
+
+        debug("n_past = %d\n", n_past);
+      }
+    }
+
+    embd.clear();
+
+    if ((int)embd_inp.size() <= n_consumed && !is_interactive) {
+      const llama_token id = llama_sample_token2(lctx, ctx_guidance, grammar, params, last_tokens, candidates, 0);
+
+      last_tokens.erase(last_tokens.begin());
+      last_tokens.push_back(id);
+
+      debug("last: %s\n", log_tokens_tostr_pretty(lctx, last_tokens));
+
+      embd.push_back(id);
+
+      // echo this to console
+      input_echo = true;
+
+      // decrement remaining sampling budget
+      --n_remain;
+
+      debug("n_remain: %d\n", n_remain);
+    } else {
+      // some user input remains from prompt or interaction, forward it to processing
+      printf("embd_inp.size(): %d, n_consumed: %d\n\n", (int)embd_inp.size(), n_consumed);
+      while ((int)embd_inp.size() > n_consumed) {
+        embd.push_back(embd_inp[n_consumed]);
+        last_tokens.erase(last_tokens.begin());
+        last_tokens.push_back(embd_inp[n_consumed]);
+        ++n_consumed;
+        if ((int)embd.size() >= params.n_batch) {
+          break;
+        }
+      }
+    }
+
+    // Display text
+    if (input_echo) {
+      for (auto id : embd) {
+        const std::string token_str = llama_token_to_piece(lctx, id);
+        printf("%s", token_str.c_str());
+
+        if (embd.size() > 1) {
+          input_tokens.push_back(id);
+        } else {
+          output_tokens.push_back(id);
+          output_ss << token_str;
+        }
+      }
+      fflush(stdout);
+    }
+  }
+}
 
 #define __MAIN_FUNCTION__
 // =======================================================================
@@ -15398,7 +15543,7 @@ int main(int argc, char** argv) {
   }
 
   // Load llama model
-  model = llama_load_model(model_file_path);
+  llama_model* model = llama_load_model(model_file_path);
 
   // Warm up model
   LLAMA_LOG_INFO("Warming up the model with an empty run\n");
@@ -15407,158 +15552,14 @@ int main(int argc, char** argv) {
   lparams.n_threads_batch = n_threads;
   printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
   llama_context* lctx = llama_new_context(model, lparams);
-  {
-    std::vector<llama_token> tmp = {
-        model->vocab.special_bos_id,
-        model->vocab.special_eos_id,
-    };
-    struct llama_batch lbatch = {
-        /*n_tokens    =*/(int32_t)std::min(tmp.size(), (size_t)n_batch),
-        /*tokens      =*/tmp.data(),
-        /*embd        =*/nullptr,
-        /*pos         =*/nullptr,
-        /*seq_id      =*/nullptr,
-        /*logits      =*/nullptr,
-        /*all_pos_0   =*/0,
-        /*all_pos_1   =*/1,
-        /*all_seq_id  =*/0,
-    };
+  llama_warm_up_model(lctx);
 
-    llama_decode(lctx, lbatch);
-    llama_kv_cache_tokens_rm(lctx->kv_self, -1, -1);
-    llama_reset_timings(lctx);
-  }
-
-  // Process the prompt
-  {
-    llama_context* ctx_guidance = NULL;
-    struct llama_grammar* grammar = NULL;
+  // Process prompt
+  if (!ggml_show_perf()) {
     gpt_params params;
-
     if (!gpt_params_parse(argc, argv, params)) {
       return 1;
     }
-
-    const bool add_bos = llama_vocab_type(model) == LLAMA_VOCAB_TYPE_SPM;
-    printf("add_bos: %d\n", add_bos);
-
-    std::vector<llama_token> embd_inp;
-
-    printf("tokenize the prompt\n");
-    embd_inp = llama_tokenize(model, prompt, add_bos);
-    printf("prompt: \"%s\"\n", prompt);
-    printf("tokens: %s\n", log_tokens_tostr_pretty(lctx, embd_inp).c_str());
-
-    uint32_t n_ctx = lctx->cparams.n_ctx;
-    std::vector<llama_token> last_tokens(n_ctx);
-    std::fill(last_tokens.begin(), last_tokens.end(), 0);
-
-    bool is_antiprompt = false;
-    bool input_echo = true;
-    bool need_to_save_session = false;
-
-    int n_past = 0;
-    int n_remain = -1;
-    int n_consumed = 0;
-    int n_session_consumed = 0;
-    int n_past_guidance = 0;
-
-    std::vector<int> input_tokens;
-    g_input_tokens = &input_tokens;
-    std::vector<int> output_tokens;
-    g_output_tokens = &output_tokens;
-    std::ostringstream output_ss;
-    g_output_ss = &output_ss;
-
-    // the first thing we will do is to output the prompt, so set color accordingly
-    // console::set_display(console::prompt);
-
-    std::vector<llama_token> embd;
-    std::vector<llama_token> embd_guidance;
-
-    const int n_vocab = llama_n_vocab(model);
-
-    std::vector<llama_token_data> candidates;
-    candidates.reserve(n_vocab);
-
-    // Generate answer
-    while ((n_remain != 0 && !is_antiprompt) || is_interactive) {
-      if (!embd.empty()) {
-        // Note: n_ctx - 4 here is to match the logic for commandline prompt handling via
-        // --prompt or --file which uses the same value.
-        int max_embd_size = n_ctx - 4;
-
-        // evaluate tokens in batches
-        // embd is typically prepared beforehand to fit within a batch, but not always
-        for (int i = 0; i < (int)embd.size(); i += n_batch) {
-          int n_eval = (int)embd.size() - i;
-          if (n_eval > n_batch) {
-            n_eval = n_batch;
-          }
-
-          debug("eval: %s\n", log_tokens_tostr_pretty(lctx, embd));
-
-          llama_batch lbatch = llama_batch_get_one(&embd[i], n_eval, n_past, 0);
-          if (llama_decode(lctx, lbatch)) {
-            printf("\n");
-            debug("%s : failed to eval\n", __func__);
-            return 1;
-          }
-
-          n_past += n_eval;
-
-          debug("n_past = %d\n", n_past);
-        }
-      }
-
-      embd.clear();
-
-      if ((int)embd_inp.size() <= n_consumed && !is_interactive) {
-        const llama_token id = llama_sample_token2(lctx, ctx_guidance, grammar, params, last_tokens, candidates, 0);
-
-        last_tokens.erase(last_tokens.begin());
-        last_tokens.push_back(id);
-
-        debug("last: %s\n", log_tokens_tostr_pretty(lctx, last_tokens));
-
-        embd.push_back(id);
-
-        // echo this to console
-        input_echo = true;
-
-        // decrement remaining sampling budget
-        --n_remain;
-
-        debug("n_remain: %d\n", n_remain);
-      } else {
-        // some user input remains from prompt or interaction, forward it to processing
-        printf("embd_inp.size(): %d, n_consumed: %d\n\n", (int)embd_inp.size(), n_consumed);
-        while ((int)embd_inp.size() > n_consumed) {
-          embd.push_back(embd_inp[n_consumed]);
-          last_tokens.erase(last_tokens.begin());
-          last_tokens.push_back(embd_inp[n_consumed]);
-          ++n_consumed;
-          if ((int)embd.size() >= params.n_batch) {
-            break;
-          }
-        }
-      }
-
-      // Display text
-      if (input_echo) {
-        for (auto id : embd) {
-          const std::string token_str = llama_token_to_piece(lctx, id);
-          printf("%s", token_str.c_str());
-
-          if (embd.size() > 1) {
-            input_tokens.push_back(id);
-          } else {
-            output_tokens.push_back(id);
-            output_ss << token_str;
-          }
-        }
-        fflush(stdout);
-      }
-    }
+    llama_process_prompt(lctx, params);
   }
 }
