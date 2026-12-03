@@ -2,6 +2,8 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <unistd.h>
+#include <cstring>   // std::strerror
+#include <cerrno>    // errno
 
 #include <atomic>
 #include <cinttypes>
@@ -19,6 +21,7 @@
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
+#include <iostream>
 
 #include "common.h"
 #include "fundamentals.h"
@@ -12490,16 +12493,16 @@ static bool llama_kv_cache_init(const struct llama_hparams& hparams, struct llam
 
     if (n_gpu_layers > (int)n_layer + 1) {
       ggml_cuda_assign_buffers_no_scratch(cache.v);
-      LLAMA_LOG_INFO("%s: offloading v cache to GPU\n", __func__);
+      // LLAMA_LOG_INFO("%s: offloading v cache to GPU\n", __func__);
       vram_kv_cache += ggml_nbytes(cache.v);
     }
     if (n_gpu_layers > (int)n_layer + 2) {
       ggml_cuda_assign_buffers_no_scratch(cache.k);
-      LLAMA_LOG_INFO("%s: offloading k cache to GPU\n", __func__);
+      // LLAMA_LOG_INFO("%s: offloading k cache to GPU\n", __func__);
       vram_kv_cache += ggml_nbytes(cache.k);
     }
     if (vram_kv_cache > 0) {
-      LLAMA_LOG_INFO("%s: VRAM kv self = %.2f MB\n", __func__, vram_kv_cache / 1024.0 / 1024.0);
+      // LLAMA_LOG_INFO("%s: VRAM kv self = %.2f MB\n", __func__, vram_kv_cache / 1024.0 / 1024.0);
     }
   }
 
@@ -13017,9 +13020,9 @@ struct llama_context* llama_new_context(llama_model* model, struct llama_context
     params.seed = time(NULL);
   }
 
-  LLAMA_LOG_INFO("%s: n_ctx      = %u\n", __func__, cparams.n_ctx);
-  LLAMA_LOG_INFO("%s: freq_base  = %.1f\n", __func__, cparams.rope_freq_base);
-  LLAMA_LOG_INFO("%s: freq_scale = %g\n", __func__, cparams.rope_freq_scale);
+  // LLAMA_LOG_INFO("%s: n_ctx      = %u\n", __func__, cparams.n_ctx);
+  // LLAMA_LOG_INFO("%s: freq_base  = %.1f\n", __func__, cparams.rope_freq_base);
+  // LLAMA_LOG_INFO("%s: freq_scale = %g\n", __func__, cparams.rope_freq_scale);
 
   lctx->rng = std::mt19937(params.seed);
   lctx->logits_all = params.logits_all;
@@ -13036,7 +13039,7 @@ struct llama_context* llama_new_context(llama_model* model, struct llama_context
 
     {
       const size_t memory_size = ggml_nbytes(lctx->kv_self.k) + ggml_nbytes(lctx->kv_self.v);
-      LLAMA_LOG_INFO("%s: kv self size  = %7.2f MB\n", __func__, memory_size / 1024.0 / 1024.0);
+      // LLAMA_LOG_INFO("%s: kv self size  = %7.2f MB\n", __func__, memory_size / 1024.0 / 1024.0);
     }
 
     // resized during inference
@@ -13081,8 +13084,8 @@ struct llama_context* llama_new_context(llama_model* model, struct llama_context
       // measure memory requirements for the graph
       size_t alloc_size = ggml_allocator_alloc_graph(lctx->allocator, gf) + tensor_alignment;
 
-      LLAMA_LOG_INFO("%s: compute buffer total size = %.2f MB\n", __func__,
-                     (lctx->buf_compute.size + alloc_size) / 1024.0 / 1024.0);
+      // LLAMA_LOG_INFO("%s: compute buffer total size = %.2f MB\n", __func__,
+      //                (lctx->buf_compute.size + alloc_size) / 1024.0 / 1024.0);
 
       // recreate allocator with exact memory requirements
       ggml_allocator_free(lctx->allocator);
@@ -13091,7 +13094,7 @@ struct llama_context* llama_new_context(llama_model* model, struct llama_context
 
       if (ggml_use_cublas()) {
         ggml_cuda_set_scratch_size(alloc_size);
-        LLAMA_LOG_INFO("%s: VRAM scratch buffer: %.2f MB\n", __func__, alloc_size / 1024.0 / 1024.0);
+        // LLAMA_LOG_INFO("%s: VRAM scratch buffer: %.2f MB\n", __func__, alloc_size / 1024.0 / 1024.0);
 
         // calculate total VRAM usage
         auto add_tensor = [](const ggml_tensor* t, size_t& size) {
@@ -13111,9 +13114,9 @@ struct llama_context* llama_new_context(llama_model* model, struct llama_context
         size_t ctx_vram_size = alloc_size + kv_vram_size;
         size_t total_vram_size = model_vram_size + ctx_vram_size;
 
-        LLAMA_LOG_INFO("%s: total VRAM used: %.2f MB (model: %.2f MB, context: %.2f MB)\n", __func__,
-                       total_vram_size / 1024.0 / 1024.0, model_vram_size / 1024.0 / 1024.0,
-                       ctx_vram_size / 1024.0 / 1024.0);
+        // LLAMA_LOG_INFO("%s: total VRAM used: %.2f MB (model: %.2f MB, context: %.2f MB)\n", __func__,
+        //                total_vram_size / 1024.0 / 1024.0, model_vram_size / 1024.0 / 1024.0,
+        //                ctx_vram_size / 1024.0 / 1024.0);
       }
     }
   }
@@ -15411,8 +15414,8 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
   std::vector<llama_token> embd_inp;
 
   printf("tokenize the prompt\n");
-  embd_inp = llama_tokenize(model, prompt, add_bos);
-  printf("prompt: \"%s\"\n", prompt);
+  embd_inp = llama_tokenize(model, params.prompt, add_bos);
+  printf("prompt: \"%s\"\n", params.prompt.c_str());
   printf("tokens: %s\n", log_tokens_tostr_pretty(lctx, embd_inp).c_str());
 
   uint32_t n_ctx = lctx->cparams.n_ctx;
@@ -15556,10 +15559,24 @@ int main(int argc, char** argv) {
 
   // Process prompt
   if (!ggml_show_perf()) {
-    gpt_params params;
-    if (!gpt_params_parse(argc, argv, params)) {
-      return 1;
+    // if (!gpt_params_parse(argc, argv, params)) {
+    //   return 1;
+    // }
+    while (true) {
+      gpt_params params;
+      llama_context_params lparams = llama_context_default_params();
+      lparams.n_threads = n_threads;
+      lparams.n_threads_batch = n_threads;
+      // printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
+      llama_context* lctx = llama_new_context(model, lparams);
+
+      printf("prompt> ");
+      std::getline(std::cin, params.prompt);
+      if (params.prompt == "quit") {
+        std::exit(0);
+      }
+
+      llama_process_prompt(lctx, params);
     }
-    llama_process_prompt(lctx, params);
   }
 }

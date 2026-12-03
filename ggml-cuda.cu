@@ -6380,6 +6380,7 @@ static void ggml_cuda_set_peer_access(const int n_tokens) {
       CUDA_CHECK(cudaDeviceCanAccessPeer(&can_access_peer, id, id_other));
       if (can_access_peer) {
         if (enable_peer_access) {
+          printf("id_other: %d\n", id_other);
           CUDA_CHECK(cudaDeviceEnablePeerAccess(id_other, 0));
         } else {
           CUDA_CHECK(cudaDeviceDisablePeerAccess(id_other));
