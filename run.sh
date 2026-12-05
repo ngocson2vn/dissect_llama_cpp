@@ -6,7 +6,7 @@
 # With CUDA
 export GGML_USE_CUBLAS=1
 export CUDA_VISIBLE_DEVICES=0,1
-./main models/Meta-Llama-3-8B-Instruct.Q8_0.gguf
+./main models/llama-2-13b-chat.Q4_0.gguf
 
 # # Without CUDA
 # unset GGML_USE_CUBLAS

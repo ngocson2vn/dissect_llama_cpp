@@ -15413,21 +15413,22 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
   struct llama_grammar* grammar = NULL;
 
   const bool add_bos = llama_vocab_type(model) == LLAMA_VOCAB_TYPE_SPM;
-  printf("add_bos: %d\n", add_bos);
+  // printf("add_bos: %d\n", add_bos);
 
   std::vector<llama_token> embd_inp;
 
-  printf("tokenize the prompt\n");
+  // printf("tokenize the prompt\n");
   embd_inp = llama_tokenize(model, params.prompt, add_bos);
-  printf("prompt: \"%s\"\n", params.prompt.c_str());
-  printf("tokens: %s\n", log_tokens_tostr_pretty(lctx, embd_inp).c_str());
+  // printf("prompt: \"%s\"\n", params.prompt.c_str());
+  // printf("tokens: %s\n", log_tokens_tostr_pretty(lctx, embd_inp).c_str());
 
   uint32_t n_ctx = lctx->cparams.n_ctx;
   std::vector<llama_token> last_tokens(n_ctx);
   std::fill(last_tokens.begin(), last_tokens.end(), 0);
 
   bool is_antiprompt = false;
-  bool input_echo = true;
+  bool input_echo = false;
+  bool skip_first_token = true;
   bool need_to_save_session = false;
 
   int n_past = 0;
@@ -15504,7 +15505,7 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
       debug("n_remain: %d\n", n_remain);
     } else {
       // some user input remains from prompt or interaction, forward it to processing
-      printf("embd_inp.size(): %d, n_consumed: %d\n\n", (int)embd_inp.size(), n_consumed);
+      // printf("embd_inp.size(): %d, n_consumed: %d\n", (int)embd_inp.size(), n_consumed);
       while ((int)embd_inp.size() > n_consumed) {
         embd.push_back(embd_inp[n_consumed]);
         last_tokens.erase(last_tokens.begin());
@@ -15532,6 +15533,18 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
       fflush(stdout);
     }
   }
+}
+
+bool is_quit_prompt(const std::string& prompt) {
+  if (prompt == "q") {
+    return true;
+  } else if (prompt == "quit") {
+    return true;
+  } else if (prompt == "exit") {
+    return true;
+  }
+
+  return false;
 }
 
 #define __MAIN_FUNCTION__
@@ -15577,10 +15590,10 @@ int main(int argc, char** argv) {
       // printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
       llama_context* lctx = llama_new_context(model, lparams);
 
-      printf("prompt> ");
+      printf("\nprompt> ");
       std::getline(std::cin, params.prompt);
-      if (params.prompt == "quit") {
-        std::exit(0);
+      if (is_quit_prompt(params.prompt)) {
+        return 0;
       }
 
       llama_process_prompt(lctx, params);
