@@ -50,7 +50,8 @@ static struct ggml_state g_state;
 // static atomic_int g_state_barrier = 0;
 
 // Hard-coded params
-static const char* model_file_path = "models/llama-2-13b-chat.Q4_0.gguf";
+// static const char* model_file_path = "models/llama-2-13b-chat.Q4_0.gguf";
+// static const char* model_file_path = "models/Meta-Llama-3-8B-Instruct.Q8_0.gguf";
 static const char* prompt = "What is a Large Language Model?";
 static const bool use_mmap = true;
 static const bool use_mlock = false;
@@ -14911,11 +14912,13 @@ llama_model* llama_load_model(const char* model_file_path) {
       std::string key = build_llm_key(LLM_KV_NAMES[LLM_KV_TOKENIZER_MODEL], model_arch_name);
       int kid = gguf_find_key(gguf_ctx, key.c_str());
       std::string tokenizer_name = gguf_ctx->kv[kid].value.str.data;
+      LLAMA_LOG_INFO("tokenizer_name: %s\n", tokenizer_name.c_str());
 
       // It should be "llama"
-      if (tokenizer_name != "llama") {
-        throw std::runtime_error("The tokenizer name is NOT \"llama\".");
-      }
+      // if (tokenizer_name != "llama") {
+      //   std::cout << "tokenizer_name: " << tokenizer_name << std::endl;
+      //   throw std::runtime_error("The tokenizer name is NOT \"llama\".");
+      // }
 
       model->vocab.type = LLAMA_VOCAB_TYPE_SPM;
 
@@ -14936,11 +14939,12 @@ llama_model* llama_load_model(const char* model_file_path) {
 
       const float* scores = nullptr;
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_TOKENIZER_SCORES], model_arch_name);
+      // std::cout << "SONYDB key: " << key << std::endl;
       const int scores_idx = gguf_find_key(gguf_ctx, key.c_str());
-      if (scores_idx == -1) {
-        throw std::runtime_error("cannot find tokenizer scores in model file\n");
+      if (scores_idx != -1) {
+        // throw std::runtime_error("cannot find tokenizer scores in model file\n");
+        scores = (const float*)gguf_ctx->kv[scores_idx].value.arr.data;
       }
-      scores = (const float*)gguf_ctx->kv[scores_idx].value.arr.data;
 
       const int* toktypes = nullptr;
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_TOKENIZER_TOKEN_TYPE], model_arch_name);
@@ -15535,6 +15539,9 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
 // Main
 // =======================================================================
 int main(int argc, char** argv) {
+  const char* model_file_path = argv[1];
+  printf("model_file_path: %s\n", model_file_path);
+
   // Initialize llama backend
   printf("%s: llama backend init\n", __func__);
   llama_backend_init(true);
