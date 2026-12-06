@@ -12,8 +12,16 @@
             "args": ["models/llama-2-13b-chat.Q4_0.gguf"],
             "environment": [
                 {
+                    "name": "GGML_DEBUG",
+                    "value": "1"
+                },
+                {
                     "name": "GGML_USE_CUBLAS",
                     "value": "1"
+                },
+                {
+                    "name": "CUDA_VISIBLE_DEVICES",
+                    "value": "3"
                 }
             ],
             "stopAtEntry": false,

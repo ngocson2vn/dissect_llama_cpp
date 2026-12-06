@@ -52,7 +52,7 @@ static struct ggml_state g_state;
 // Hard-coded params
 // static const char* model_file_path = "models/llama-2-13b-chat.Q4_0.gguf";
 // static const char* model_file_path = "models/Meta-Llama-3-8B-Instruct.Q8_0.gguf";
-static const char* prompt = "What is a Large Language Model?";
+static const char* default_prompt = "What is a Large Language Model?";
 static const bool use_mmap = true;
 static const bool use_mlock = false;
 static const int n_gpu_layers = 1024;
@@ -68,6 +68,8 @@ static const size_t n_threads_batch = n_threads;
 bool ggml_is_numa(void) { return g_state.numa.n_nodes > 1; }
 
 static bool is_debug_mode() { return std::getenv("LLM_DEBUG") ? true : false; }
+
+static bool is_ggml_debug() { return !!std::getenv("GGML_DEBUG"); }
 
 template <typename... Types>
 void debug(const char* format, Types... args) {
@@ -15583,20 +15585,36 @@ int main(int argc, char** argv) {
   // Load llama model
   llama_model* model = llama_load_model(model_file_path);
 
-  // Warm up model
-  LLAMA_LOG_INFO("Warming up the model with an empty run\n");
   llama_context_params lparams = llama_context_default_params();
-  lparams.n_threads = n_threads;
-  lparams.n_threads_batch = n_threads;
-  printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
-  llama_context* lctx = llama_new_context(model, lparams);
-  llama_warm_up_model(lctx);
+  llama_context* lctx = nullptr;
 
-  // Process prompt
-  if (!ggml_show_perf()) {
+  if (is_ggml_debug()) {
+    lparams.n_threads = 1;
+    lparams.n_threads_batch = 1;
+    printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
+    lctx = llama_new_context(model, lparams);
+
+    // Warm up model
+    LLAMA_LOG_INFO("Warming up the model with an empty run\n");
+    llama_warm_up_model(lctx);
+
+    gpt_params params;
+    params.prompt = default_prompt;
+    llama_process_prompt(lctx, params);
+  } else if (!ggml_show_perf()) {
     // if (!gpt_params_parse(argc, argv, params)) {
     //   return 1;
     // }
+
+    lparams.n_threads = n_threads;
+    lparams.n_threads_batch = n_threads;
+    printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
+    lctx = llama_new_context(model, lparams);
+
+    // Warm up model
+    LLAMA_LOG_INFO("Warming up the model with an empty run\n");
+    llama_warm_up_model(lctx);
+
     while (true) {
       gpt_params params;
 
@@ -15606,11 +15624,11 @@ int main(int argc, char** argv) {
         break;
       }
 
+      llama_process_prompt(lctx, params);
+
       // Forget the previous prompt: mark every cache cell empty
       llama_kv_cache_tokens_rm(lctx->kv_self, -1, -1);
       llama_reset_timings(lctx);
-
-      llama_process_prompt(lctx, params);
     }
   }
 
