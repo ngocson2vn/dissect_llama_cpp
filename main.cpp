@@ -55,7 +55,7 @@ static struct ggml_state g_state;
 static const char* prompt = "What is a Large Language Model?";
 static const bool use_mmap = true;
 static const bool use_mlock = false;
-static const int n_gpu_layers = 100;
+static const int n_gpu_layers = 1024;
 static const size_t n_batch = 512;
 int32_t get_num_physical_cores();
 static const size_t n_threads = get_num_physical_cores();
@@ -12454,10 +12454,17 @@ static std::map<std::string, llm_arch> LLM_ARCH_NAMES = {
 
 static bool llama_kv_cache_init(const struct llama_hparams& hparams, struct llama_kv_cache& cache, ggml_type wtype,
                                 uint32_t n_ctx, int n_gpu_layers) {
+  // n_gqa = n_head / n_head_kv
+  // n_embd_gqa = n_embd / n_gqa
   const uint32_t n_embd = hparams.n_embd_gqa();
+
+  // The number of Transformer layers
   const uint32_t n_layer = hparams.n_layer;
 
+  // n_layer * [the number of cells]
   const int64_t n_mem = n_layer * n_ctx;
+
+  // n_layer * [the number of cells] * [the number of elements per cell]
   const int64_t n_elements = n_embd * n_mem;
 
   cache.has_shift = false;
@@ -12494,16 +12501,16 @@ static bool llama_kv_cache_init(const struct llama_hparams& hparams, struct llam
 
     if (n_gpu_layers > (int)n_layer + 1) {
       ggml_cuda_assign_buffers_no_scratch(cache.v);
-      // LLAMA_LOG_INFO("%s: offloading v cache to GPU\n", __func__);
+      LLAMA_LOG_INFO("%s: offloading v cache to GPU\n", __func__);
       vram_kv_cache += ggml_nbytes(cache.v);
     }
     if (n_gpu_layers > (int)n_layer + 2) {
       ggml_cuda_assign_buffers_no_scratch(cache.k);
-      // LLAMA_LOG_INFO("%s: offloading k cache to GPU\n", __func__);
+      LLAMA_LOG_INFO("%s: offloading k cache to GPU\n", __func__);
       vram_kv_cache += ggml_nbytes(cache.k);
     }
     if (vram_kv_cache > 0) {
-      // LLAMA_LOG_INFO("%s: VRAM kv self = %.2f MB\n", __func__, vram_kv_cache / 1024.0 / 1024.0);
+      LLAMA_LOG_INFO("%s: VRAM kv self = %.2f MB\n", __func__, vram_kv_cache / 1024.0 / 1024.0);
     }
   }
 
@@ -14108,9 +14115,14 @@ int llama_decode(llama_context* lctx, llama_batch& batch) {
   const bool full_offload_supported =
       model->arch == LLM_ARCH_LLAMA || model->arch == LLM_ARCH_BAICHUAN || model->arch == LLM_ARCH_FALCON;
   const bool fully_offloaded = model->n_gpu_layers >= (int)hparams.n_layer + 3;
+
+  // printf("fully_offloaded = %s\n", fully_offloaded ? "true" : "false");
+  // printf("full_offload_supported = %s\n", full_offload_supported ? "true" : "false");
+
   if (ggml_use_cublas() && full_offload_supported && fully_offloaded) {
     n_threads = 1;
   }
+  // printf("%s: n_threads = %d\n", __func__, n_threads);
 
   struct ggml_tensor* res = gf->nodes[gf->n_nodes - 1];
   struct ggml_tensor* embeddings = gf->nodes[gf->n_nodes - 2];
@@ -14800,6 +14812,7 @@ llama_model* llama_load_model(const char* model_file_path) {
 
       key = build_llm_key(LLM_KV_NAMES[LLM_KV_EMBEDDING_LENGTH], model_arch_name);
       kid = gguf_find_key(gguf_ctx, key.c_str());
+      // n_embd = heads * head_dim
       hparams.n_embd = gguf_ctx->kv[kid].value.uint32;
       debug("%s: - %42s %-20ld\n", __func__, "model->hparams.n_embd:", hparams.n_embd);
 
@@ -15171,6 +15184,8 @@ llama_model* llama_load_model(const char* model_file_path) {
         for (uint32_t i = 0; i < n_layer; ++i) {
           const ggml_backend backend = int(i) < i_gpu_start ? GGML_BACKEND_CPU : LLAMA_BACKEND_OFFLOAD;
           const ggml_backend backend_split = int(i) < i_gpu_start ? GGML_BACKEND_CPU : LLAMA_BACKEND_OFFLOAD_SPLIT;
+
+          // printf("backend_split: %d\n", backend_split);
 
           auto& layer = model->layers[i];
 
@@ -15584,19 +15599,22 @@ int main(int argc, char** argv) {
     // }
     while (true) {
       gpt_params params;
-      llama_context_params lparams = llama_context_default_params();
-      lparams.n_threads = n_threads;
-      lparams.n_threads_batch = n_threads;
-      // printf("%s: n_threads = %d\n", __func__, lparams.n_threads);
-      llama_context* lctx = llama_new_context(model, lparams);
 
       printf("\nprompt> ");
       std::getline(std::cin, params.prompt);
       if (is_quit_prompt(params.prompt)) {
-        return 0;
+        break;
       }
+
+      // Forget the previous prompt: mark every cache cell empty
+      llama_kv_cache_tokens_rm(lctx->kv_self, -1, -1);
+      llama_reset_timings(lctx);
 
       llama_process_prompt(lctx, params);
     }
   }
+
+  delete lctx;   // frees the KV cache, compute buffers and allocator
+  delete model;
+  return 0;
 }

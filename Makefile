@@ -3,7 +3,8 @@ CXX := /usr/bin/g++
 
 CUDA_VERSION := 13.1
 NVCC := /usr/local/cuda-$(CUDA_VERSION)/bin/nvcc
-GENCODE_FLAGS := -gencode arch=compute_120,code=sm_120
+GENCODE_FLAGS := -gencode arch=compute_100a,code=sm_100a
+# GENCODE_FLAGS := -gencode arch=compute_120,code=sm_120
 
 $(info CC=$(CC))
 $(info CXX=$(CXX))

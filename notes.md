@@ -172,3 +172,11 @@ $1->data
 ## &#9315; Execute Computational Graph
 
 ## &#9316; Kernel Launch
+
+
+## Misc
+### n_embd
+n_embd = heads * head_dim
+
+### n_ctx
+context size == the number of kv cells
