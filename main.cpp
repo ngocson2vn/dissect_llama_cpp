@@ -1500,6 +1500,7 @@ static void ggml_build_forward_impl(struct ggml_cgraph* cgraph, struct ggml_tens
   }
 }
 
+// a.shape = [5120, 512]
 static struct ggml_tensor* ggml_rms_norm_impl(struct ggml_context* ctx, struct ggml_tensor* a, float eps,
                                               bool inplace) {
   bool is_node = false;
@@ -11933,11 +11934,32 @@ struct llama_kv_cell {
   bool has_seq_id(const llama_seq_id& id) const { return seq_id.find(id) != seq_id.end(); }
 };
 
-// ring-buffer of cached KV data
+
+/*
+k and v tensors are flat arrays.
+Each array has n_layer * n_ctx cells.
+Each cell contains n_embd elements:
+
+        |----|----|----|----|   |----|
+layer0  | c0 | c1 | c2 | c3 |...|c511|
+        |----|----|----|----|   |----|
+layer1  | c0 | c1 | c2 | c3 |...|c511|
+        |----|----|----|----|   |----|
+layer2  | c0 | c1 | c2 | c3 |...|c511|
+        |----|----|----|----|   |----|
+        .
+        .
+        .
+        |----|----|----|----|   |----|
+layerN  | c0 | c1 | c2 | c3 |...|c511|
+        |----|----|----|----|   |----|
+*/
 struct llama_kv_cache {
   bool has_shift = false;
 
+  // This value indicates the number of used cells in every layer
   uint32_t head = 0;
+
   uint32_t size = 0;
 
   // computed before each graph build
@@ -12644,6 +12666,10 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
 
   GGML_ASSERT(!!lctx->kv_self.ctx);
 
+  //
+  // Step 1: Unpacking Dimensions & KV Ring-Buffer State
+  //
+
   const int64_t n_embd = hparams.n_embd;
   const int64_t n_layer = hparams.n_layer;
   const int64_t n_ctx = cparams.n_ctx;
@@ -12658,15 +12684,28 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
   const float freq_scale = cparams.rope_freq_scale;
   const float norm_rms_eps = hparams.f_norm_rms_eps;
 
+  // model->n_gpu_layers is assigned a hardcoded value
   const int n_gpu_layers = model->n_gpu_layers;
 
+  // number of tokens in the current forward pass
   const int64_t n_tokens = batch.n_tokens;
+
+  // n_kv: set to n_ctx during measure, or lctx->kv_self.n during decode (bounded to min(n_ctx, max(32, cell_max)) 
+  // so attention doesn't scan empty trailing cache cells).
   const int32_t n_kv = lctx->allocator->measure ? n_ctx : lctx->kv_self.n;
+
+  // kv_head: the starting ring-buffer slot index reserved by llama_kv_cache_find_slot() for writing this batch's n_tokens new K/V entries.
   const int32_t kv_head = lctx->allocator->measure ? n_ctx - n_tokens : lctx->kv_self.head;
 
+  // do_rope_shift: true during measure or whenever lctx->kv_self.has_shift indicates cached keys need position-delta re-rotation.
   const bool do_rope_shift = lctx->allocator->measure || lctx->kv_self.has_shift;
 
   // printf("n_kv = %d\n", n_kv);
+
+
+  //
+  // Step 2: Initializing ctx0 and gf
+  //
 
   struct ggml_init_params params = {
       /*.mem_size   =*/lctx->buf_compute.size,
@@ -12676,14 +12715,25 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
 
   params.no_alloc = true;
 
+  // ctx0 uses the pre-allocated lctx->buf_compute arena with no_alloc = true, ensuring ggml_new_tensor() only carves out GGML_OBJECT_SIZE + GGML_TENSOR_SIZE bytes of struct metadata.
   struct ggml_context* ctx0 = ggml_init(params);
 
+  // ggml_new_graph(ctx0) allocates the ggml_cgraph struct (nodes, leafs, visited_hash_table) inside that same buffer with GGML_CGRAPH_EVAL_ORDER_LEFT_TO_RIGHT.
   ggml_cgraph* gf = ggml_new_graph(ctx0);
+
+  // 
+  // Step 3: Constructing the Input Tensor (inpL)
+  // 
+  // llama_build_graph() supports two mutually exclusive input modes from llama_batch:
 
   struct ggml_tensor* cur;
   struct ggml_tensor* inpL;
 
+  // 1. Token IDs (batch.token != NULL):
+  //   - Creates inp_tokens (I32, shape [n_tokens]), allocates it in lctx->allocator, and memcpys the integer token IDs from batch.token.
+  //   - Calls inpL = ggml_get_rows(ctx0, model->tok_embeddings, inp_tokens). Because model->tok_embeddings ([n_embd, n_vocab]) always resides on GGML_BACKEND_CPU, GGML_OP_GET_ROWS looks up and dequantizes each token's embedding row on the CPU into an F32 matrix inpL of shape [n_embd, n_tokens].
   if (batch.token) {
+    // n_tokens is 512 (maximum number of KV cache cells)
     struct ggml_tensor* inp_tokens = ggml_new_tensor(ctx0, GGML_TYPE_I32, 1, &n_tokens);
     ggml_set_name(inp_tokens, "inp_tokens");
 
@@ -12693,7 +12743,11 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     }
 
     inpL = ggml_get_rows(ctx0, model->tok_embeddings, inp_tokens);
-  } else {
+  } 
+  
+  // 2. Raw Float Embeddings (batch.token == NULL):
+  //   - Directly creates inpL (F32, shape [n_embd, n_tokens]), allocates it in lctx->allocator, and copies batch.embd into inpL->data.
+  else {
     inpL = ggml_new_tensor(ctx0, GGML_TYPE_F32, 2, new int64_t[2]{n_embd, n_tokens});
 
     ggml_allocator_alloc(lctx->allocator, inpL);
@@ -12702,6 +12756,12 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     }
   }
 
+  // 
+  // Step 4: Configuring the 4-Tier GPU Offload Callbacks
+  // 
+
+  // n_layer = 40
+  // n_gpu_layers = 1024
   const int i_gpu_start = n_layer - n_gpu_layers;
   (void)i_gpu_start;
 
@@ -12710,6 +12770,11 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
   offload_func_t offload_func_nr = llama_nop;  // nr = non-repeating
   offload_func_t offload_func_kq = llama_nop;
   offload_func_t offload_func_v = llama_nop;
+
+  // Calling ggml_cuda_assign_buffers_no_alloc(tensor) marks tensor->backend = GGML_BACKEND_GPU 
+  // (and recursively tags any pure view/reshape/transpose/permute source parents) without allocating VRAM yet. 
+  // Later in llama_decode(), each GPU tensor's host allocator offset (char*)node->data - (char*)lctx->buf_alloc.data 
+  // is mapped to an identical offset inside the global CUDA VRAM scratch buffer via ggml_cuda_assign_scratch_offset().
 
   if (ggml_use_cublas()) {
     if (n_gpu_layers > n_layer) {
@@ -12723,7 +12788,14 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     }
   }
 
-  // KQ_scale
+  // 
+  // Step 5: Creating Shared Attention Inputs (KQ_scale, KQ_mask, KQ_pos)
+  // 
+  // Three shared leaf tensors are created once before the layer loop and reused by every layer:
+
+  // 1. KQ_scale (F32, shape [1]):
+  // Intentionally not offloaded to GPU: in ggml-cuda.cu, GGML_OP_SCALE keeps src1 on the host (src1_stays_on_host = true) 
+  // so the host float scalar can be passed directly as a kernel launch argument to scale_f32_cuda without a device memory dereference.
   struct ggml_tensor* KQ_scale = ggml_new_tensor(ctx0, GGML_TYPE_F32, 1, new int64_t[1]{1});
   ggml_set_name(KQ_scale, "1/sqrt(n_embd_head)");
   ggml_allocator_alloc(lctx->allocator, KQ_scale);
@@ -12731,7 +12803,8 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     ggml_set_f32(KQ_scale, 1.0f / sqrtf(float(n_embd_head)));
   }
 
-  // KQ_mask (mask for 1 head, it will be broadcasted to all heads)
+  // 2. KQ_mask (F32, shape [n_kv, n_tokens, 1]):
+  // mask for 1 head, it will be broadcasted to all heads
   struct ggml_tensor* KQ_mask = ggml_new_tensor(ctx0, GGML_TYPE_F32, 3, new int64_t[3]{n_kv, n_tokens, 1});
   offload_func_kq(KQ_mask);
   ggml_set_name(KQ_mask, "KQ_mask");
@@ -12754,7 +12827,8 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     }
   }
 
-  // KQ_pos - contains the positions
+  // 3. KQ_pos (I32, shape [n_tokens]):
+  // contains the positions
   struct ggml_tensor* KQ_pos = ggml_new_tensor(ctx0, GGML_TYPE_I32, 1, new int64_t[1]{n_tokens});
   offload_func_kq(KQ_pos);
   ggml_set_name(KQ_pos, "KQ_pos");
@@ -12765,6 +12839,10 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
       data[i] = batch.pos[i];
     }
   }
+
+  // 
+  // Step 6: Optional KV-Cache RoPE Shift
+  // 
 
   // shift the entire K-cache if needed
   if (do_rope_shift) {
@@ -12792,6 +12870,11 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
     }
   }
 
+  // 
+  // Transformer Layer Loop (il = 0 .. n_layer - 1)
+  // Each iteration transforms inpL ([n_embd, n_tokens]) through pre-norm self-attention and a pre-norm SwiGLU feed-forward network:
+  // 
+
   for (int il = 0; il < n_layer; ++il) {
     ggml_format_name(inpL, "layer_inp_%d", il);
 
@@ -12801,15 +12884,23 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
       offload_func = ggml_cuda_assign_buffers_no_alloc;
     }
 
+    // 
+    // Step 7a: Pre-Attention RMSNorm
+    // 
+
+    // Saves inpSA = inpL for the first residual connection.
     struct ggml_tensor* inpSA = inpL;
 
-    // norm
+    // RMSNorm
     {
       cur = ggml_rms_norm(ctx0, inpL, norm_rms_eps);
       offload_func(cur);
       ggml_set_name(cur, "rms_norm_0");
 
-      // cur = cur*attn_norm(broadcasted)
+      // Hadamard product
+      // cur = cur * attn_norm(broadcasted)
+      // cur.shape = [5120, 512]
+      // attn_norm.shape = [5120, 1]
       cur = ggml_mul(ctx0, cur, model->layers[il].attn_norm);
       offload_func(cur);
       ggml_set_name(cur, "attention_norm_0");
@@ -12848,6 +12939,11 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
         offload_func_v(Vcur);
         ggml_set_name(Vcur, "Vcur");
 
+        // cache_k has n_layers * n_ctx cells
+        // each cell contains n_embd_gqa elements
+        // per_cell_bytes = type_size * n_embd_gqa
+        // n_skip_cells = il * n_ctx + kv_head
+        // => offset =  per_cell_bytes * n_skip_cells
         struct ggml_tensor* k =
             ggml_view_1d(ctx0, lctx->kv_self.k, n_tokens * n_embd_gqa,
                          (type_traits[lctx->kv_self.k->type].type_size * n_embd_gqa) * (il * n_ctx + kv_head));
@@ -12906,18 +13002,18 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
       offload_func_v(V);
       ggml_set_name(V, "V");
 
-#if 1
+      // #if 1
       struct ggml_tensor* KQV = ggml_mul_mat(ctx0, V, KQ_soft_max);
       offload_func_v(KQV);
       ggml_set_name(KQV, "KQV");
-#else
-      // make V contiguous in memory to speed up the matmul, however we waste time on the copy
-      // on M1 this is faster for the perplexity computation, but ~5% slower for the single-token generation
-      // is there a better way?
-      struct ggml_tensor* V_cont =
-          ggml_cpy(ctx0, V, ggml_new_tensor_3d(ctx0, lctx->kv_self.v->type, n_ctx, n_embd_head, n_head));
-      struct ggml_tensor* KQV = ggml_mul_mat(ctx0, V_cont, KQ_soft_max);
-#endif
+      // #else
+      //       // make V contiguous in memory to speed up the matmul, however we waste time on the copy
+      //       // on M1 this is faster for the perplexity computation, but ~5% slower for the single-token generation
+      //       // is there a better way?
+      //       struct ggml_tensor* V_cont =
+      //           ggml_cpy(ctx0, V, ggml_new_tensor_3d(ctx0, lctx->kv_self.v->type, n_ctx, n_embd_head, n_head));
+      //       struct ggml_tensor* KQV = ggml_mul_mat(ctx0, V_cont, KQ_soft_max);
+      // #endif
 
       // KQV_merged = KQV.permute(0, 2, 1, 3)
       struct ggml_tensor* KQV_merged = ggml_permute(ctx0, KQV, 0, 2, 1, 3);
@@ -12981,7 +13077,7 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
 
     // input for next layer
     inpL = cur;
-  }
+  } // for (int il = 0; il < n_layer; ++il)
 
   cur = inpL;
 
@@ -15429,9 +15525,13 @@ void llama_process_prompt(llama_context* lctx, gpt_params& params) {
   llama_context* ctx_guidance = NULL;
   struct llama_grammar* grammar = NULL;
 
-  const bool add_bos = llama_vocab_type(model) == LLAMA_VOCAB_TYPE_SPM;
+  // const bool add_bos = llama_vocab_type(model) == LLAMA_VOCAB_TYPE_SPM;
   // printf("add_bos: %d\n", add_bos);
 
+  // Skip Begin of Sequence
+  const bool add_bos = false;
+
+  // llama_token is int32_t
   std::vector<llama_token> embd_inp;
 
   // printf("tokenize the prompt\n");
@@ -15595,9 +15695,10 @@ int main(int argc, char** argv) {
     lctx = llama_new_context(model, lparams);
 
     // Warm up model
-    LLAMA_LOG_INFO("Warming up the model with an empty run\n");
-    llama_warm_up_model(lctx);
+    // LLAMA_LOG_INFO("Warming up the model with an empty run\n");
+    // llama_warm_up_model(lctx);
 
+    LLAMA_LOG_INFO("Process the default prompt\n");
     gpt_params params;
     params.prompt = default_prompt;
     llama_process_prompt(lctx, params);

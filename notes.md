@@ -175,8 +175,41 @@ $1->data
 
 
 ## Misc
+### n_vocab
+The total number of tokens.
+
+### n_layer
+The number of Transformer (Self-Attention + MLP) layers
+
 ### n_embd
 n_embd = heads * head_dim
 
+The embedding table shape = n_vocab x n_embd
+
 ### n_ctx
-context size == the number of kv cells
+context size == the number of kv cells. i.e, maximum number of tokens including newly generated tokens
+
+### n_head
+The number of Query heads
+
+### n_head_kv
+The number of Key/Value heads
+
+### n_gqa
+The number of Group Query Attention = n_head // n_head_kv
+
+
+## Llama 2 13B
+### n_vocab
+n_vocab = 32000
+
+### n_embd
+n_embd = 5120
+
+One embedding vector has 5120 elements (or features).
+
+The embedding table shape = 32000 x 5120
+
+### n_head
+n_head = 40
+

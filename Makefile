@@ -24,7 +24,7 @@ cuda-stubs.o: cuda-stubs.c
 	$(CC) -O0 -g -c cuda-stubs.c
 
 ggml-cuda.o: ggml-cuda.h ggml-cuda.cu
-	$(NVCC) --forward-unknown-to-host-compiler -use_fast_math -Wno-deprecated-gpu-targets $(GENCODE_FLAGS) -DGGML_CUDA_DMMV_X=32 -DGGML_CUDA_MMV_Y=1 -DK_QUANTS_PER_ITERATION=2 -DGGML_CUDA_PEER_MAX_BATCH_SIZE=128 -I. -Icommon -D_XOPEN_SOURCE=600 -D_GNU_SOURCE -DNDEBUG -DGGML_USE_K_QUANTS -DGGML_USE_CUBLAS -I/usr/local/cuda-$(CUDA_VERSION)/include -std=c++11 -fPIC -O0 -Wall -Wextra -Wpedantic -Wcast-qual -Wno-unused-function -Wmissing-declarations -Wmissing-noreturn -pthread -Wno-pedantic -Xcompiler "-Wno-array-bounds -Wno-format-truncation -Wextra-semi -march=native -mtune=native" -c ggml-cuda.cu -o ggml-cuda.o
+	$(NVCC) -O0 -g --forward-unknown-to-host-compiler -use_fast_math -Wno-deprecated-gpu-targets $(GENCODE_FLAGS) -DGGML_CUDA_DMMV_X=32 -DGGML_CUDA_MMV_Y=1 -DK_QUANTS_PER_ITERATION=2 -DGGML_CUDA_PEER_MAX_BATCH_SIZE=128 -I. -Icommon -D_XOPEN_SOURCE=600 -D_GNU_SOURCE -DNDEBUG -DGGML_USE_K_QUANTS -DGGML_USE_CUBLAS -I/usr/local/cuda-$(CUDA_VERSION)/include -std=c++11 -fPIC -O0 -Wall -Wextra -Wpedantic -Wcast-qual -Wno-unused-function -Wmissing-declarations -Wmissing-noreturn -pthread -Wno-pedantic -Xcompiler "-Wno-array-bounds -Wno-format-truncation -Wextra-semi -march=native -mtune=native" -c ggml-cuda.cu -o ggml-cuda.o
 
 clean:
 	rm -vf *.o main
