@@ -12675,7 +12675,14 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
   const int64_t n_ctx = cparams.n_ctx;
   const int64_t n_head = hparams.n_head;
   const int64_t n_head_kv = hparams.n_head_kv;
+
+  // More precisely, this is head dim
+  // n_embd_head = n_embd / n_head
+  //             = 5120 / 40
+  //             = 128
   const int64_t n_embd_head = hparams.n_embd_head();
+
+  // n_embd_gqa = n_embd / n_gqa
   const int64_t n_embd_gqa = hparams.n_embd_gqa();
 
   GGML_ASSERT(n_embd_head == hparams.n_rot);
@@ -12962,10 +12969,14 @@ static struct ggml_cgraph* llama_build_graph(llama_context* lctx, const llama_ba
         ggml_build_forward_impl(gf, ggml_cpy(ctx0, Vcur, v), true);
       }
 
+      // Compute Attention Scores
       struct ggml_tensor* Q = ggml_permute(ctx0, Qcur, 0, 2, 1, 3);
       offload_func_kq(Q);
       ggml_set_name(Q, "Q");
 
+      // Slice keys of tokens 0 ~ i
+      // ne0 = n_embd_head = 128
+      // ne1 = 
       struct ggml_tensor* K = ggml_view_3d(ctx0, lctx->kv_self.k, n_embd_head, n_kv, n_head_kv,
                                            type_traits[lctx->kv_self.k->type].type_size * n_embd_gqa,
                                            type_traits[lctx->kv_self.k->type].type_size * n_embd_head,
@@ -14155,7 +14166,9 @@ int llama_decode(llama_context* lctx, llama_batch& batch) {
   // if we start defragmenting the cache, the benefit from this will be more important
   // lctx->kv_self.n = std::max(32, GGML_PAD(llama_kv_cache_cell_max(lctx->kv_self), 32));   // TODO: this might be
   // better for CUDA?
-  lctx->kv_self.n = std::min((int32_t)cparams.n_ctx, std::max(32, llama_kv_cache_cell_max(lctx->kv_self)));
+  auto cell_max = llama_kv_cache_cell_max(lctx->kv_self);
+  GGML_ASSERT(cell_max > 0);
+  lctx->kv_self.n = std::min((int32_t)cparams.n_ctx, cell_max);
 
   // printf("lctx->kv_self.n = %d\n", lctx->kv_self.n);
 
