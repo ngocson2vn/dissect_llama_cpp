@@ -5,11 +5,19 @@ The code in [llama.cpp](https://github.com/ggerganov/llama.cpp) has been modifie
 
 
 ## Source Code Structure
-|File                            | Content                                                                                                                  
-|--------------------------------|-------------------------------------------------------------------------------------------------------------------------------
-| main.cpp                       | It performs the following main tasks:<br/> (1) Takes in a prompt<br/> (2) Loads weights from `.gguf` file<br/> (3) Builds computational graph (DAG)<br/> (4) Executes computational graph (DAG)<br/> (4) Print out generated tokens
-| fundamentals.c                 | Quantization functions
-| ggml-cuda.cu                   | CUDA kernels for GPU operations in the computation graph
+### 1. main.cpp
+It performs the following main tasks:
+- (1) Takes in a prompt
+- (2) Loads weights from `.gguf` file
+- (3) Builds computational graph (DAG)
+- (4) Executes computational graph (DAG)
+- (5) Print out generated tokens
+
+### 2. fundamentals.c
+It includes all quantization functions
+
+### 3. ggml-cuda.cu
+It includes CUDA kernels for GPU operations in the computation graph.
 
 
 ## How to build
